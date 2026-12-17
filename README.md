@@ -143,9 +143,9 @@ Le rappel plafonne autour de 0,6 à 0,7 pour une raison simple : les premières 
 
 Côté Flink, `10_resultats.sh` doit montrer 25 cartes pour chacun des trois motifs, que ce soit en CEP ou en Esper. Le seuil de montant attrape les 25 gros achats.
 
-## Le CDC : PostgreSQL vers Kafka
+## Le CDC avec Debezium : PostgreSQL vers Kafka
 
-CDC veut dire « Change Data Capture » : on lit le journal de PostgreSQL et chaque ligne modifiée devient un message Kafka. C'est ce qui permet de changer un seuil ou une règle avec un simple `UPDATE`, sans toucher à Flink.
+CDC veut dire « Change Data Capture ». C'est **Debezium** qui le fait : il lit le journal de PostgreSQL et chaque ligne modifiée devient un message Kafka. C'est ce qui permet de changer un seuil ou une règle avec un simple `UPDATE`, sans toucher à Flink.
 
 ```
 UPDATE seuils ...  ──►  journal PostgreSQL  ──►  Debezium  ──►  topic bank.public.seuils      ──►  Flink
@@ -159,10 +159,23 @@ Où est chaque morceau :
 | --- | --- |
 | les deux tables surveillées | `sql/init.sql` |
 | le journal en mode `logical`, base `fraude` | `scripts/01_postgres.sh` |
-| la configuration du connecteur Debezium | `connect/postgres.json` |
+| le connecteur Debezium (téléchargé par `00_installer.sh` dans `connect/plugins/`) | `connect/postgres.json` |
 | démarrage de Kafka Connect et création du connecteur | `scripts/03_connect.sh` |
 | la lecture des deux topics côté Flink | `FraudJob.java` |
 | ce que Flink fait des seuils et des règles | `SeuilsFunction.java` et `EsperRegles.java` |
+
+Les réglages importants de `connect/postgres.json` (le JSON n'accepte pas de commentaires, donc ils sont ici) :
+
+| Réglage | Rôle |
+| --- | --- |
+| `connector.class` | le connecteur Debezium pour PostgreSQL |
+| `table.include.list` | les tables surveillées : `seuils` et `regles_epl` |
+| `topic.prefix` | préfixe des topics Kafka, d'où `bank.public.seuils` |
+| `plugin.name` | `pgoutput`, le format de journal intégré à PostgreSQL |
+| `slot.name`, `publication.name` | le « signet » de lecture que Debezium garde dans PostgreSQL |
+| `snapshot.mode` | `initial` : au premier démarrage, Debezium envoie d'abord toutes les lignes existantes |
+| `decimal.handling.mode` | `double` : sans cela les montants arrivent encodés en texte |
+| `transforms.unwrap` | ne garde que la nouvelle valeur de la ligne, au lieu de l'enveloppe complète de Debezium |
 
 Le fichier `connect/worker.properties` n'est pas dans le dépôt : `03_connect.sh` le recrée à chaque lancement avec le bon chemin vers `connect/plugins`.
 
