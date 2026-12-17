@@ -1,0 +1,10 @@
+data/
+logs/
+venv/
+venv-capymoa/
+target/
+ml/classes/
+connect/plugins/
+connect/worker.properties
+__pycache__/
+*.class

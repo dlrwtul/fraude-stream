@@ -1,0 +1,2 @@
+capymoa
+kafka-python
