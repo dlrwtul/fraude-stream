@@ -45,7 +45,7 @@ ml/MoaEnLigne.java     MOA
 ml/capymoa_en_ligne.py CapyMOA
 ml/river_en_ligne.py   River
 sql/init.sql           tables seuils et regles_epl
-connect/postgres.json  configuration de Debezium
+connect/postgres.json  configuration de Debezium (le CDC)
 scripts/               un script par étape, plus tout_lancer.sh
 ```
 
@@ -142,6 +142,43 @@ Voici ce qu'on obtient sur ces données, avec le seuil de 0,5 (0,3 pour River, d
 Le rappel plafonne autour de 0,6 à 0,7 pour une raison simple : les premières transactions d'une fraude ressemblent à des transactions normales. Il faut quelques paiements avant que la rafale soit visible. L'arbre de River ne trouve presque rien ici : il n'arrive pas à isoler les fraudes, très rares dans ce flux. Sa forêt s'en sort mieux.
 
 Côté Flink, `10_resultats.sh` doit montrer 25 cartes pour chacun des trois motifs, que ce soit en CEP ou en Esper. Le seuil de montant attrape les 25 gros achats.
+
+## Le CDC : PostgreSQL vers Kafka
+
+CDC veut dire « Change Data Capture » : on lit le journal de PostgreSQL et chaque ligne modifiée devient un message Kafka. C'est ce qui permet de changer un seuil ou une règle avec un simple `UPDATE`, sans toucher à Flink.
+
+```
+UPDATE seuils ...  ──►  journal PostgreSQL  ──►  Debezium  ──►  topic bank.public.seuils      ──►  Flink
+INSERT regles_epl  ──►  (wal_level=logical)      (dans Kafka     topic bank.public.regles_epl      (SeuilsFunction,
+                                                  Connect)                                          EsperRegles)
+```
+
+Où est chaque morceau :
+
+| Morceau | Fichier |
+| --- | --- |
+| les deux tables surveillées | `sql/init.sql` |
+| le journal en mode `logical`, base `fraude` | `scripts/01_postgres.sh` |
+| la configuration du connecteur Debezium | `connect/postgres.json` |
+| démarrage de Kafka Connect et création du connecteur | `scripts/03_connect.sh` |
+| la lecture des deux topics côté Flink | `FraudJob.java` |
+| ce que Flink fait des seuils et des règles | `SeuilsFunction.java` et `EsperRegles.java` |
+
+Le fichier `connect/worker.properties` n'est pas dans le dépôt : `03_connect.sh` le recrée à chaque lancement avec le bon chemin vers `connect/plugins`.
+
+Pour vérifier que le CDC marche :
+
+```bash
+# le connecteur doit être RUNNING
+curl -s http://localhost:8083/connectors/fraude-cdc/status
+
+# les lignes de la table apparaissent dans Kafka
+$KAFKA_HOME/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
+    --topic bank.public.seuils --from-beginning --timeout-ms 5000
+
+# puis change le seuil et relance la commande précédente : une nouvelle ligne arrive
+sudo -u postgres psql -d fraude -c "UPDATE seuils SET max_amount = 800000 WHERE rule_id = 1;"
+```
 
 ## Changer les règles sans relancer Flink
 
