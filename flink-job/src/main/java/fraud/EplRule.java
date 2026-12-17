@@ -1,10 +1,10 @@
-package fraude;
+package fraud;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-// une ligne de la table `regles_epl` de PostgreSQL
-public class RegleEpl {
+// one row of the PostgreSQL table `epl_rules`
+public class EplRule {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     public int ruleId;
@@ -12,11 +12,11 @@ public class RegleEpl {
     public String epl;
     public boolean active;
 
-    public RegleEpl() {}
+    public EplRule() {}
 
-    public static RegleEpl fromJson(String json) throws Exception {
+    public static EplRule fromJson(String json) throws Exception {
         JsonNode n = MAPPER.readTree(json);
-        RegleEpl r = new RegleEpl();
+        EplRule r = new EplRule();
         r.ruleId = n.get("rule_id").asInt();
         r.ruleName = n.get("rule_name").asText();
         r.epl = n.get("epl").asText();
@@ -26,6 +26,6 @@ public class RegleEpl {
 
     @Override
     public String toString() {
-        return "RegleEpl{" + ruleId + ", " + ruleName + ", active=" + active + "}";
+        return "EplRule{" + ruleId + ", " + ruleName + ", active=" + active + "}";
     }
 }

@@ -1,4 +1,4 @@
-package fraude;
+package fraud;
 
 public class Alert {
     public String cardId;

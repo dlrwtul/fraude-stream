@@ -1,33 +1,33 @@
 from datetime import datetime
 
-NOMS = ["amount", "heure", "nb_60s", "nb_villes_5min", "ecart_s", "petit_precedent"]
+FEATURE_NAMES = ["amount", "hour", "count_60s", "cities_5min", "gap_s", "small_before"]
 
-# paiements récents de chaque carte : carte -> [(secondes, ville, montant), ...]
-historique = {}
+# recent payments of each card: card -> [(seconds, city, amount), ...]
+history = {}
 
 
 def features(tx):
-    """Les 6 chiffres qui décrivent le comportement récent de la carte."""
-    carte = tx["card_id"]
-    montant = float(tx["amount"])
+    """The 6 numbers that describe a card's recent behaviour."""
+    card = tx["card_id"]
+    amount = float(tx["amount"])
     moment = datetime.fromisoformat(tx["ts"])
-    secondes = (moment - datetime(2000, 1, 1)).total_seconds()
+    seconds = (moment - datetime(2000, 1, 1)).total_seconds()
 
-    # on ne garde que les 5 dernières minutes
-    recents = [p for p in historique.get(carte, []) if secondes - p[0] <= 300]
+    # keep only the last 5 minutes
+    recent = [p for p in history.get(card, []) if seconds - p[0] <= 300]
 
-    nb_60s = 1 + sum(1 for p in recents if secondes - p[0] <= 60)
-    villes = {p[1] for p in recents} | {tx["city"]}
-    petit_precedent = 1 if any(secondes - p[0] <= 120 and p[2] < 500 for p in recents) else 0
-    ecart = secondes - recents[-1][0] if recents else 300
+    count_60s = 1 + sum(1 for p in recent if seconds - p[0] <= 60)
+    cities = {p[1] for p in recent} | {tx["city"]}
+    small_before = 1 if any(seconds - p[0] <= 120 and p[2] < 500 for p in recent) else 0
+    gap = seconds - recent[-1][0] if recent else 300
 
-    historique[carte] = recents + [(secondes, tx["city"], montant)]
+    history[card] = recent + [(seconds, tx["city"], amount)]
 
     return {
-        "amount": montant,
-        "heure": moment.hour,
-        "nb_60s": nb_60s,
-        "nb_villes_5min": len(villes),
-        "ecart_s": ecart,
-        "petit_precedent": petit_precedent,
+        "amount": amount,
+        "hour": moment.hour,
+        "count_60s": count_60s,
+        "cities_5min": len(cities),
+        "gap_s": gap,
+        "small_before": small_before,
     }

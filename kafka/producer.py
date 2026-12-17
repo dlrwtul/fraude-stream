@@ -6,10 +6,10 @@ from pathlib import Path
 
 from kafka import KafkaProducer
 
-FICHIER = Path(__file__).resolve().parent.parent / "data" / "transactions.csv"
-PAUSE = float(sys.argv[1]) if len(sys.argv) > 1 else 0.002   # secondes entre deux envois
+FILE = Path(__file__).resolve().parent.parent / "data" / "transactions.csv"
+PAUSE = float(sys.argv[1]) if len(sys.argv) > 1 else 0.002   # seconds between two sends
 
-producteur = KafkaProducer(
+producer = KafkaProducer(
     bootstrap_servers="localhost:9092",
     key_serializer=lambda k: k.encode(),
     value_serializer=lambda v: json.dumps(v).encode(),
@@ -17,16 +17,16 @@ producteur = KafkaProducer(
 )
 
 total = 0
-with open(FICHIER, newline="") as f:
-    for ligne in csv.DictReader(f):
-        ligne["amount"] = float(ligne["amount"])
-        ligne["is_fraud"] = int(ligne["is_fraud"])
-        # la carte sert de clé : ses paiements restent dans la même partition, dans l'ordre
-        producteur.send("transactions", key=ligne["card_id"], value=ligne)
+with open(FILE, newline="") as f:
+    for row in csv.DictReader(f):
+        row["amount"] = float(row["amount"])
+        row["is_fraud"] = int(row["is_fraud"])
+        # the card is the key, so its payments stay in one partition, in order
+        producer.send("transactions", key=row["card_id"], value=row)
         total += 1
         if total % 5000 == 0:
             print(total, "envoyées")
         time.sleep(PAUSE)
 
-producteur.flush()
+producer.flush()
 print("terminé :", total, "transactions")

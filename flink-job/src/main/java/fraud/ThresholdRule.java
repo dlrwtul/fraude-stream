@@ -1,10 +1,10 @@
-package fraude;
+package fraud;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-// une ligne de la table `seuils` de PostgreSQL
-public class Rule {
+// one row of the PostgreSQL table `thresholds`
+public class ThresholdRule {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     public int ruleId;
@@ -12,11 +12,11 @@ public class Rule {
     public double maxAmount;
     public boolean active;
 
-    public Rule() {}
+    public ThresholdRule() {}
 
-    public static Rule fromJson(String json) throws Exception {
+    public static ThresholdRule fromJson(String json) throws Exception {
         JsonNode n = MAPPER.readTree(json);
-        Rule r = new Rule();
+        ThresholdRule r = new ThresholdRule();
         r.ruleId = n.get("rule_id").asInt();
         r.name = n.get("rule_name").asText();
         r.maxAmount = n.get("max_amount").asDouble();

@@ -1,8 +1,10 @@
 # fraude-stream
 
-Détection de fraude bancaire sur un flux de transactions, de bout en bout : Kafka, Flink, PostgreSQL, puis des modèles qui apprennent en continu avec MOA, CapyMOA et River.
+Détection de fraude bancaire sur un flux de transactions, de bout en bout : Kafka, Flink, PostgreSQL avec Debezium, puis des modèles qui apprennent en continu avec MOA, CapyMOA et River.
 
 Projet de M2 BI (UCAD). Les montants sont en FCFA, les villes sont sénégalaises, les données sont générées.
+
+Le code est en anglais, les messages affichés sont en français.
 
 ## Ce que fait le projet
 
@@ -10,20 +12,20 @@ Un script génère 50 275 transactions : 50 000 normales et 275 fraudes de trois
 
 | Type de fraude | Ce qu'on voit |
 | --- | --- |
-| rafale | 6 paiements d'une même carte en 40 secondes |
-| test_gros_achat | deux micro-paiements, puis un montant énorme dans les 2 minutes |
-| voyage_impossible | deux villes différentes à 3 minutes d'intervalle |
+| `rafale` | 6 paiements d'une même carte en 40 secondes |
+| `test_gros_achat` | deux micro-paiements, puis un montant énorme dans les 2 minutes |
+| `voyage_impossible` | deux villes différentes à 3 minutes d'intervalle |
 
-Ces transactions sont envoyées dans Kafka, puis lues en parallèle par cinq détecteurs :
+Ces transactions sont envoyées dans Kafka, puis lues en parallèle par plusieurs détecteurs :
 
 ```
                                   PostgreSQL ── Debezium ──┐
-                                  (seuils, règles Esper)   │ changements à chaud
+                                  (thresholds, epl_rules)  │ changements à chaud
                                                            ▼
- generer.py ──► producer.py ──► Kafka ──────────────────► Flink
-  (CSV)                      topic "transactions"          ├─ motifs CEP
-                                  │                        ├─ seuils de montant
-                                  │                        └─ règles Esper (EPL)
+ generate.py ──► producer.py ──► Kafka ───────────────────► Flink
+  (CSV)                       topic "transactions"          ├─ motifs CEP
+                                  │                         ├─ seuils de montant
+                                  │                         └─ règles Esper (EPL)
                                   │
                                   ├────────────────────► MOA       (Java)
                                   ├────────────────────► CapyMOA   (Python)
@@ -32,21 +34,22 @@ Ces transactions sont envoyées dans Kafka, puis lues en parallèle par cinq dé
 
 - **Flink** détecte avec des règles écrites à la main. Les seuils et les règles Esper sont dans PostgreSQL : on les change avec un `UPDATE`, sans relancer le job.
 - **MOA, CapyMOA et River** apprennent seuls ce qu'est une fraude. Pour chaque transaction, le modèle donne d'abord son avis, on compte s'il avait raison, puis on lui montre la vraie réponse pour qu'il apprenne.
-- Les trois modèles lisent le même topic mais ne parlent pas à Flink : ils affichent seulement leurs compteurs.
+- Ces trois modèles lisent le même topic mais ne parlent pas à Flink : ils affichent seulement leurs compteurs.
 
 ## Ce qu'il y a dans le dépôt
 
 ```
-donnees/generer.py     génère data/transactions.csv
-kafka/producer.py      envoie le CSV dans Kafka
-flink-job/             le job Flink (Java, Maven)
-ml/features.py         les 6 chiffres calculés pour chaque transaction
-ml/MoaEnLigne.java     MOA
-ml/capymoa_en_ligne.py CapyMOA
-ml/river_en_ligne.py   River
-sql/init.sql           tables seuils et regles_epl
-connect/postgres.json  configuration de Debezium (le CDC)
-scripts/               un script par étape, plus tout_lancer.sh
+generator/generate.py      génère data/transactions.csv
+kafka/producer.py          envoie le CSV dans Kafka
+flink-job/                 le job Flink (Java, Maven)
+ml/features.py             les 6 chiffres calculés pour chaque transaction
+ml/stream.py               lecture de Kafka ou du CSV, et compteurs
+ml/MoaOnline.java          MOA
+ml/capymoa_online.py       CapyMOA
+ml/river_online.py         River
+sql/init.sql               tables thresholds et epl_rules
+connect/postgres.json      configuration de Debezium (le CDC)
+scripts/                   un script par étape, plus run_all.sh
 ```
 
 ## Les 6 chiffres que les modèles regardent
@@ -56,22 +59,22 @@ Un paiement seul ne dit presque rien. Ce qui trahit un fraudeur, c'est son compo
 | Chiffre | Sens | Fraude qu'il révèle |
 | --- | --- | --- |
 | `amount` | le montant | gros achat |
-| `heure` | l'heure (0 à 23) | activité inhabituelle |
-| `nb_60s` | paiements de la carte sur la dernière minute | rafale |
-| `nb_villes_5min` | villes différentes sur 5 minutes | voyage impossible |
-| `ecart_s` | secondes depuis le paiement précédent | rafale |
-| `petit_precedent` | 1 si un paiement de moins de 500 dans les 2 dernières minutes | test avant gros achat |
+| `hour` | l'heure (0 à 23) | activité inhabituelle |
+| `count_60s` | paiements de la carte sur la dernière minute | rafale |
+| `cities_5min` | villes différentes sur 5 minutes | voyage impossible |
+| `gap_s` | secondes depuis le paiement précédent | rafale |
+| `small_before` | 1 si un paiement de moins de 500 dans les 2 dernières minutes | test avant gros achat |
 
-Ces chiffres n'utilisent que le passé de la carte, comme en temps réel. Le fichier `MoaEnLigne.java` refait les mêmes calculs en Java.
+Ces chiffres n'utilisent que le passé de la carte, comme en temps réel. `MoaOnline.java` refait les mêmes calculs en Java.
 
 ## Installation
 
 Pensé pour Ubuntu ou Debian (installation avec `apt`). Il faut un accès à Internet et les droits `sudo`.
 
 ```bash
-git clone https://github.com/dlrwtul/fraude-stream.git
+git clone -b dev-1 https://github.com/dlrwtul/fraude-stream.git
 cd fraude-stream
-./scripts/00_installer.sh
+./scripts/install.sh
 ```
 
 Le script installe ce qui manque et laisse le reste tranquille :
@@ -98,7 +101,7 @@ Si une version n'existe plus au téléchargement, change-la de la même façon (
 ## Lancer tout d'un coup
 
 ```bash
-./scripts/tout_lancer.sh
+./scripts/run_all.sh
 ```
 
 Après un redémarrage de l'ordinateur, c'est la seule commande à taper. Elle arrête ce qui traîne, enchaîne les étapes ci-dessous, attend la fin du calcul (environ 4 minutes) et affiche les résultats. Les journaux sont dans `logs/`.
@@ -109,20 +112,20 @@ Chaque script fait une chose et s'arrête dès qu'il y a une erreur.
 
 | Étape | Commande | Ce qui se passe |
 | --- | --- | --- |
-| 1 | `./scripts/01_postgres.sh` | démarre PostgreSQL, crée la base `fraude` et les deux tables de règles |
+| 1 | `./scripts/01_postgres.sh` | démarre PostgreSQL, crée la base `fraud` et les deux tables de règles |
 | 2 | `./scripts/02_kafka.sh` | démarre Kafka, recrée le topic `transactions` (3 partitions) |
 | 3 | `./scripts/03_connect.sh` | démarre Kafka Connect et Debezium, qui recopient les tables dans Kafka |
-| 4 | `./scripts/04_donnees.sh` | génère `data/transactions.csv` |
+| 4 | `./scripts/04_data.sh` | génère `data/transactions.csv` |
 | 5 | `./scripts/05_flink.sh` | compile le job, démarre Flink et lance le job |
 | 6 | `./scripts/06_moa.sh` | lance MOA en arrière-plan |
 | 7 | `./scripts/07_capymoa.sh` | lance CapyMOA en arrière-plan |
 | 8 | `./scripts/08_river.sh` | lance River en arrière-plan |
-| 9 | `./scripts/09_producteur.sh` | envoie les transactions dans Kafka (environ 2 minutes) |
-| 10 | `./scripts/10_resultats.sh` | affiche les résultats |
+| 9 | `./scripts/09_producer.sh` | envoie les transactions dans Kafka (environ 2 minutes) |
+| 10 | `./scripts/10_results.sh` | affiche les résultats |
 
 Les étapes 6 à 8 attendent les messages, donc lance-les avant l'étape 9. Pour suivre un modèle en direct : `tail -f logs/moa.log`.
 
-Pour tout arrêter : `./scripts/arreter.sh`.
+Pour tout arrêter : `./scripts/stop.sh`.
 
 ## Résultats attendus
 
@@ -137,20 +140,20 @@ Voici ce qu'on obtient sur ces données, avec le seuil de 0,5 (0,3 pour River, d
 | CapyMOA, arbre de Hoeffding | 171 | 16 | 104 | 0,91 | 0,62 |
 | CapyMOA, forêt adaptative | 185 | 9 | 90 | 0,95 | 0,67 |
 | River, arbre de Hoeffding | 4 | 5 | 271 | 0,44 | 0,01 |
-| River, forêt adaptative | 135 | 20 | 140 | 0,87 | 0,49 |
+| River, forêt adaptative | 174 | 26 | 101 | 0,87 | 0,63 |
 
-Le rappel plafonne autour de 0,6 à 0,7 pour une raison simple : les premières transactions d'une fraude ressemblent à des transactions normales. Il faut quelques paiements avant que la rafale soit visible. L'arbre de River ne trouve presque rien ici : il n'arrive pas à isoler les fraudes, très rares dans ce flux. Sa forêt s'en sort mieux.
+Le rappel plafonne autour de 0,6 à 0,7 pour une raison simple : les premières transactions d'une fraude ressemblent à des transactions normales. Il faut quelques paiements avant que la rafale soit visible. L'arbre de River ne trouve presque rien ici : il n'arrive pas à isoler les fraudes, très rares dans ce flux. Sa forêt s'en sort bien mieux.
 
-Côté Flink, `10_resultats.sh` doit montrer 25 cartes pour chacun des trois motifs, que ce soit en CEP ou en Esper. Le seuil de montant attrape les 25 gros achats.
+Côté Flink, `10_results.sh` doit montrer 25 cartes pour chacun des trois motifs, que ce soit en CEP ou en Esper. Le seuil de montant attrape les 25 gros achats.
 
 ## Le CDC avec Debezium : PostgreSQL vers Kafka
 
 CDC veut dire « Change Data Capture ». C'est **Debezium** qui le fait : il lit le journal de PostgreSQL et chaque ligne modifiée devient un message Kafka. C'est ce qui permet de changer un seuil ou une règle avec un simple `UPDATE`, sans toucher à Flink.
 
 ```
-UPDATE seuils ...  ──►  journal PostgreSQL  ──►  Debezium  ──►  topic bank.public.seuils      ──►  Flink
-INSERT regles_epl  ──►  (wal_level=logical)      (dans Kafka     topic bank.public.regles_epl      (SeuilsFunction,
-                                                  Connect)                                          EsperRegles)
+UPDATE thresholds ...  ──►  journal PostgreSQL  ──►  Debezium  ──►  topic bank.public.thresholds  ──►  Flink
+INSERT epl_rules  ...  ──►  (wal_level=logical)      (dans Kafka     topic bank.public.epl_rules       (ThresholdFunction,
+                                                      Connect)                                          EsperRules)
 ```
 
 Où est chaque morceau :
@@ -158,19 +161,19 @@ Où est chaque morceau :
 | Morceau | Fichier |
 | --- | --- |
 | les deux tables surveillées | `sql/init.sql` |
-| le journal en mode `logical`, base `fraude` | `scripts/01_postgres.sh` |
-| le connecteur Debezium (téléchargé par `00_installer.sh` dans `connect/plugins/`) | `connect/postgres.json` |
+| le journal en mode `logical`, base `fraud` | `scripts/01_postgres.sh` |
+| le connecteur Debezium (téléchargé par `install.sh` dans `connect/plugins/`) | `connect/postgres.json` |
 | démarrage de Kafka Connect et création du connecteur | `scripts/03_connect.sh` |
 | la lecture des deux topics côté Flink | `FraudJob.java` |
-| ce que Flink fait des seuils et des règles | `SeuilsFunction.java` et `EsperRegles.java` |
+| ce que Flink fait des seuils et des règles | `ThresholdFunction.java` et `EsperRules.java` |
 
 Les réglages importants de `connect/postgres.json` (le JSON n'accepte pas de commentaires, donc ils sont ici) :
 
 | Réglage | Rôle |
 | --- | --- |
 | `connector.class` | le connecteur Debezium pour PostgreSQL |
-| `table.include.list` | les tables surveillées : `seuils` et `regles_epl` |
-| `topic.prefix` | préfixe des topics Kafka, d'où `bank.public.seuils` |
+| `table.include.list` | les tables surveillées : `thresholds` et `epl_rules` |
+| `topic.prefix` | préfixe des topics Kafka, d'où `bank.public.thresholds` |
 | `plugin.name` | `pgoutput`, le format de journal intégré à PostgreSQL |
 | `slot.name`, `publication.name` | le « signet » de lecture que Debezium garde dans PostgreSQL |
 | `snapshot.mode` | `initial` : au premier démarrage, Debezium envoie d'abord toutes les lignes existantes |
@@ -183,14 +186,14 @@ Pour vérifier que le CDC marche :
 
 ```bash
 # le connecteur doit être RUNNING
-curl -s http://localhost:8083/connectors/fraude-cdc/status
+curl -s http://localhost:8083/connectors/fraud-cdc/status
 
 # les lignes de la table apparaissent dans Kafka
 $KAFKA_HOME/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
-    --topic bank.public.seuils --from-beginning --timeout-ms 5000
+    --topic bank.public.thresholds --from-beginning --timeout-ms 5000
 
 # puis change le seuil et relance la commande précédente : une nouvelle ligne arrive
-sudo -u postgres psql -d fraude -c "UPDATE seuils SET max_amount = 800000 WHERE rule_id = 1;"
+sudo -u postgres psql -d fraud -c "UPDATE thresholds SET max_amount = 800000 WHERE rule_id = 1;"
 ```
 
 ## Changer les règles sans relancer Flink
@@ -199,17 +202,17 @@ Les règles sont dans PostgreSQL. Debezium envoie chaque modification dans Kafka
 
 ```bash
 # changer le seuil de montant
-sudo -u postgres psql -d fraude -c "UPDATE seuils SET max_amount = 800000 WHERE rule_id = 1;"
+sudo -u postgres psql -d fraud -c "UPDATE thresholds SET max_amount = 800000 WHERE rule_id = 1;"
 
 # désactiver une règle Esper, puis la réactiver
-sudo -u postgres psql -d fraude -c "UPDATE regles_epl SET active = FALSE WHERE rule_name = 'voyage_impossible';"
-sudo -u postgres psql -d fraude -c "UPDATE regles_epl SET active = TRUE WHERE rule_name = 'voyage_impossible';"
+sudo -u postgres psql -d fraud -c "UPDATE epl_rules SET active = FALSE WHERE rule_name = 'voyage_impossible';"
+sudo -u postgres psql -d fraud -c "UPDATE epl_rules SET active = TRUE WHERE rule_name = 'voyage_impossible';"
 
 # la rafale dès 3 paiements au lieu de 5
-sudo -u postgres psql -d fraude -c "UPDATE regles_epl SET epl = 'select cardId, count(*) as nb from Transaction#time(60 sec) group by cardId having count(*) >= 3' WHERE rule_name = 'rafale';"
+sudo -u postgres psql -d fraud -c "UPDATE epl_rules SET epl = 'select cardId, count(*) as nb from Transaction#time(60 sec) group by cardId having count(*) >= 3' WHERE rule_name = 'rafale';"
 
 # ajouter une règle
-sudo -u postgres psql -d fraude -c "INSERT INTO regles_epl (rule_id, rule_name, epl, active) VALUES (4, 'gros_montant', 'select cardId, ts from Transaction(amount > 300000)', TRUE);"
+sudo -u postgres psql -d fraud -c "INSERT INTO epl_rules (rule_id, rule_name, epl, active) VALUES (4, 'gros_montant', 'select cardId, ts from Transaction(amount > 300000)', TRUE);"
 ```
 
 Les messages `[REGLE] déployée` apparaissent dans `$FLINK_HOME/log/*.out`.
@@ -221,19 +224,19 @@ Pour tester seulement l'apprentissage, il suffit de Python et de Java (CapyMOA e
 ```bash
 python3 -m venv venv && venv/bin/pip install -r requirements.txt
 python3 -m venv venv-capymoa && venv-capymoa/bin/pip install -r requirements-capymoa.txt
-python3 donnees/generer.py
+python3 generator/generate.py
 cd ml
-../venv-capymoa/bin/python capymoa_en_ligne.py --csv ../data/transactions.csv
-../venv/bin/python river_en_ligne.py --csv ../data/transactions.csv
+../venv-capymoa/bin/python capymoa_online.py --csv ../data/transactions.csv
+../venv/bin/python river_online.py --csv ../data/transactions.csv
 ```
 
-Chaque script accepte `--seuil` pour changer le seuil d'alerte.
+Chaque script accepte `--threshold` pour changer le seuil d'alerte.
 
 ## Étiquettes et limites
 
-Les étiquettes (`is_fraud`) sont posées par `generer.py` au moment de créer les données : toutes les transactions d'un scénario de fraude valent 1. Dans la vraie vie, l'étiquette arrive tard (réclamation du client) et n'est jamais parfaite. Ici, le modèle la reçoit tout de suite, ce qui rend les résultats plus favorables qu'en réel.
+Les étiquettes (`is_fraud`) sont posées par `generate.py` au moment de créer les données : toutes les transactions d'un scénario de fraude valent 1. Dans la vraie vie, l'étiquette arrive tard (réclamation du client) et n'est jamais parfaite. Ici, le modèle la reçoit tout de suite, ce qui rend les résultats plus favorables qu'en réel.
 
-La colonne `heure` n'apporte rien sur ces données générées. Elle est gardée parce qu'elle est classique en détection de fraude.
+La colonne `hour` n'apporte rien sur ces données générées. Elle est gardée parce qu'elle est classique en détection de fraude.
 
 ## Si ça ne marche pas
 
@@ -242,5 +245,5 @@ La colonne `heure` n'apporte rien sur ces données générées. Elle est gardée
 | `Kafka ne démarre pas` | regarde `logs/kafka.log` ; un autre Kafka occupe peut-être le port 9092 |
 | `le connecteur ne tourne pas` | regarde `logs/connect.log` ; vérifie que `wal_level` vaut `logical` (`sudo -u postgres psql -c "SHOW wal_level"`) |
 | la compilation Maven échoue | regarde `logs/maven.log` ; une version du pom (`kafka.connector.version`, `esper.version`) n'existe peut-être pas |
-| les chiffres des modèles sont trop grands | un ancien processus lit encore le topic : lance `./scripts/arreter.sh` puis recommence |
-| `moa.jar introuvable` | `venv-capymoa` n'est pas installé : relance `00_installer.sh` |
+| les chiffres des modèles sont trop grands | un ancien processus lit encore le topic : lance `./scripts/stop.sh` puis recommence |
+| `moa.jar introuvable` | `venv-capymoa` n'est pas installé : relance `install.sh` |

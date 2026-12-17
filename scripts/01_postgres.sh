@@ -1,18 +1,22 @@
 #!/bin/bash
-# PostgreSQL : la base `fraude` avec les seuils et les règles Esper.
+# PostgreSQL: database `fraud` with the tables `thresholds` and `epl_rules`.
 source "$(dirname "$0")/config.sh"
 
-sudo systemctl start postgresql || echec "PostgreSQL ne démarre pas"
+sudo systemctl start postgresql || fail "PostgreSQL ne démarre pas"
 
-# Debezium lit le journal de PostgreSQL, qui doit donc être en mode « logical »
-if [ "$(sql -Atc 'SHOW wal_level')" != "logical" ]; then
-    sql -c "ALTER SYSTEM SET wal_level = 'logical';" >/dev/null
+# Debezium reads PostgreSQL's journal, so the journal must be in "logical" mode
+if [ "$(psql_admin -Atc 'SHOW wal_level')" != "logical" ]; then
+    psql_admin -c "ALTER SYSTEM SET wal_level = 'logical';" >/dev/null
     sudo systemctl restart postgresql
 fi
 
-sql -c "ALTER USER postgres PASSWORD 'postgres';" >/dev/null
-sql -Atc "SELECT 1 FROM pg_database WHERE datname = 'fraude'" | grep -q 1 \
-    || sql -c "CREATE DATABASE fraude;" >/dev/null
+psql_admin -c "ALTER USER postgres PASSWORD 'postgres';" >/dev/null
 
-sql -d fraude -q < "$RACINE/sql/init.sql" || echec "sql/init.sql a échoué"
-sql -d fraude -c "SELECT rule_id, rule_name, active FROM regles_epl ORDER BY rule_id;"
+# create the database only if it does not exist yet
+exists=$(psql_admin -Atc "SELECT 1 FROM pg_database WHERE datname = 'fraud'")
+if [ -z "$exists" ]; then
+    psql_admin -c "CREATE DATABASE fraud;" >/dev/null
+fi
+
+psql_admin -d fraud -q < "$ROOT/sql/init.sql" || fail "sql/init.sql a échoué"
+psql_admin -d fraud -c "SELECT rule_id, rule_name, active FROM epl_rules ORDER BY rule_id;"

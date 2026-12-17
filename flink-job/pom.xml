@@ -1,7 +1,7 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>fraude</groupId>
-  <artifactId>fraude-flink</artifactId>
+  <groupId>fraud</groupId>
+  <artifactId>fraud-flink</artifactId>
   <version>1.0</version>
   <packaging>jar</packaging>
 
@@ -77,13 +77,13 @@
               <transformers>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                  <mainClass>fraude.FraudJob</mainClass>
+                  <mainClass>fraud.FraudJob</mainClass>
                 </transformer>
               </transformers>
               <relocations>
                 <relocation>
                   <pattern>com.fasterxml.jackson</pattern>
-                  <shadedPattern>fraude.shaded.jackson</shadedPattern>
+                  <shadedPattern>fraud.shaded.jackson</shadedPattern>
                 </relocation>
               </relocations>
               <filters>

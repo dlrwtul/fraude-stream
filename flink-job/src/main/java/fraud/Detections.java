@@ -1,4 +1,4 @@
-package fraude;
+package fraud;
 
 import java.time.Duration;
 import java.util.List;
@@ -13,48 +13,48 @@ import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.datastream.KeyedStream;
 import org.apache.flink.util.Collector;
 
-// les trois motifs de fraude, écrits avec Flink CEP
+// the three fraud patterns, written with Flink CEP
 public class Detections {
 
-    // 5 paiements en moins de 60 secondes
-    public static DataStream<Alert> rafale(KeyedStream<Transaction, String> parCarte) {
-        Pattern<Transaction, ?> motif = Pattern
+    // 5 payments in less than 60 seconds
+    public static DataStream<Alert> burst(KeyedStream<Transaction, String> byCard) {
+        Pattern<Transaction, ?> pattern = Pattern
                 .<Transaction>begin("tx", AfterMatchSkipStrategy.skipPastLastEvent())
                 .where(SimpleCondition.<Transaction>of(t -> true))
                 .times(5)
                 .within(Duration.ofSeconds(60));
 
-        return CEP.pattern(parCarte, motif).process(new PatternProcessFunction<Transaction, Alert>() {
+        return CEP.pattern(byCard, pattern).process(new PatternProcessFunction<Transaction, Alert>() {
             @Override
             public void processMatch(Map<String, List<Transaction>> match, Context ctx, Collector<Alert> out) {
-                List<Transaction> liste = match.get("tx");
-                Transaction derniere = liste.get(liste.size() - 1);
-                out.collect(new Alert(derniere.cardId, "rafale", liste.size() + " paiements en moins de 60 s", derniere.ts));
+                List<Transaction> list = match.get("tx");
+                Transaction last = list.get(list.size() - 1);
+                out.collect(new Alert(last.cardId, "rafale", list.size() + " paiements en moins de 60 s", last.ts));
             }
         });
     }
 
-    // un micro-paiement, puis un très gros montant dans les 2 minutes
-    public static DataStream<Alert> testPuisGrosAchat(KeyedStream<Transaction, String> parCarte) {
-        Pattern<Transaction, ?> motif = Pattern
-                .<Transaction>begin("petit", AfterMatchSkipStrategy.skipPastLastEvent())
+    // a tiny payment, then a huge amount within 2 minutes
+    public static DataStream<Alert> testThenBigPurchase(KeyedStream<Transaction, String> byCard) {
+        Pattern<Transaction, ?> pattern = Pattern
+                .<Transaction>begin("small", AfterMatchSkipStrategy.skipPastLastEvent())
                 .where(SimpleCondition.<Transaction>of(t -> t.amount < 500))
-                .followedBy("gros")
+                .followedBy("big")
                 .where(SimpleCondition.<Transaction>of(t -> t.amount > 300000))
                 .within(Duration.ofMinutes(2));
 
-        return CEP.pattern(parCarte, motif).process(new PatternProcessFunction<Transaction, Alert>() {
+        return CEP.pattern(byCard, pattern).process(new PatternProcessFunction<Transaction, Alert>() {
             @Override
             public void processMatch(Map<String, List<Transaction>> match, Context ctx, Collector<Alert> out) {
-                Transaction gros = match.get("gros").get(0);
-                out.collect(new Alert(gros.cardId, "test_gros_achat", "montant=" + gros.amount + " après un micro-paiement", gros.ts));
+                Transaction big = match.get("big").get(0);
+                out.collect(new Alert(big.cardId, "test_gros_achat", "montant=" + big.amount + " après un micro-paiement", big.ts));
             }
         });
     }
 
-    // deux villes différentes en moins de 5 minutes
-    public static DataStream<Alert> voyageImpossible(KeyedStream<Transaction, String> parCarte) {
-        Pattern<Transaction, ?> motif = Pattern
+    // two different cities within 5 minutes
+    public static DataStream<Alert> impossibleTravel(KeyedStream<Transaction, String> byCard) {
+        Pattern<Transaction, ?> pattern = Pattern
                 .<Transaction>begin("a", AfterMatchSkipStrategy.skipPastLastEvent())
                 .where(SimpleCondition.<Transaction>of(t -> true))
                 .followedBy("b")
@@ -69,7 +69,7 @@ public class Detections {
                 })
                 .within(Duration.ofMinutes(5));
 
-        return CEP.pattern(parCarte, motif).process(new PatternProcessFunction<Transaction, Alert>() {
+        return CEP.pattern(byCard, pattern).process(new PatternProcessFunction<Transaction, Alert>() {
             @Override
             public void processMatch(Map<String, List<Transaction>> match, Context ctx, Collector<Alert> out) {
                 Transaction a = match.get("a").get(0);
