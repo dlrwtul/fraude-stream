@@ -216,11 +216,12 @@ Les messages `[REGLE] déployée` apparaissent dans `$FLINK_HOME/log/*.out`.
 
 ## Essayer les modèles sans Kafka
 
-Pour tester seulement la partie apprentissage, sans rien installer d'autre que Python :
+Pour tester seulement l'apprentissage, il suffit de Python et de Java (CapyMOA en a besoin) :
 
 ```bash
-./scripts/00_installer.sh        # une fois
-./scripts/04_donnees.sh
+python3 -m venv venv && venv/bin/pip install -r requirements.txt
+python3 -m venv venv-capymoa && venv-capymoa/bin/pip install -r requirements-capymoa.txt
+python3 donnees/generer.py
 cd ml
 ../venv-capymoa/bin/python capymoa_en_ligne.py --csv ../data/transactions.csv
 ../venv/bin/python river_en_ligne.py --csv ../data/transactions.csv
