@@ -3,7 +3,7 @@ package fraud;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-// one row of the PostgreSQL table `thresholds`
+// une ligne de la table PostgreSQL `thresholds`
 public class ThresholdRule {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

@@ -3,7 +3,7 @@ package fraud;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-// one row of the PostgreSQL table `epl_rules`
+// une ligne de la table PostgreSQL `epl_rules`
 public class EplRule {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

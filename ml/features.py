@@ -2,7 +2,7 @@ from datetime import datetime
 
 FEATURE_NAMES = ["amount", "hour", "count_60s", "cities_5min", "gap_s", "small_before"]
 
-# recent payments of each card: card -> [(seconds, city, amount), ...]
+# paiements récents de chaque carte : carte -> [(secondes, ville, montant), ...]
 history = {}
 
 
@@ -13,7 +13,7 @@ def features(tx):
     moment = datetime.fromisoformat(tx["ts"])
     seconds = (moment - datetime(2000, 1, 1)).total_seconds()
 
-    # keep only the last 5 minutes
+    # on ne garde que les 5 dernières minutes
     recent = [p for p in history.get(card, []) if seconds - p[0] <= 300]
 
     count_60s = 1 + sum(1 for p in recent if seconds - p[0] <= 60)

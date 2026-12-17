@@ -1,5 +1,5 @@
 #!/bin/bash
-# CapyMOA (Python): the same models as MOA, written in Python.
+# CapyMOA (Python) : les mêmes modèles que MOA, écrits en Python.
 source "$(dirname "$0")/config.sh"
 
 [ -d "$ROOT/venv-capymoa" ] || fail "venv-capymoa absent (lance scripts/install.sh)"

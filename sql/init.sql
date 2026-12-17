@@ -1,4 +1,4 @@
--- amount thresholds, editable while the job runs
+-- seuils de montant, modifiables pendant que le job tourne
 CREATE TABLE IF NOT EXISTS thresholds (
   rule_id    INT PRIMARY KEY,
   rule_name  TEXT NOT NULL,
@@ -10,7 +10,7 @@ INSERT INTO thresholds VALUES (1, 'gros_montant', 300000, TRUE)
 ON CONFLICT (rule_id) DO UPDATE
   SET rule_name = EXCLUDED.rule_name, max_amount = EXCLUDED.max_amount, active = EXCLUDED.active;
 
--- Esper rules (EPL), editable while the job runs
+-- règles Esper (EPL), modifiables pendant que le job tourne
 CREATE TABLE IF NOT EXISTS epl_rules (
   rule_id   INT PRIMARY KEY,
   rule_name TEXT NOT NULL,

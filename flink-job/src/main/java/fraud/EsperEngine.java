@@ -13,19 +13,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// small wrapper around Esper: give it EPL rules and transactions, it returns alerts
+// petit habillage autour d'Esper : on lui donne des règles EPL et des transactions, il rend des alertes
 public class EsperEngine {
     private final Configuration config;
     private final EPRuntime runtime;
-    private final Map<Integer, String> deployments = new HashMap<>();   // rule id -> Esper deployment id
-    private final Map<String, Long> lastSent = new HashMap<>();         // to avoid repeating an alert
+    private final Map<Integer, String> deployments = new HashMap<>();   // n° de règle -> déploiement Esper
+    private final Map<String, Long> lastSent = new HashMap<>();         // pour ne pas répéter une alerte
     private final List<Alert> pending = new ArrayList<>();
     private long maxTime = 0;
 
     public EsperEngine(String name) {
         config = new Configuration();
         config.getCommon().addEventType(Transaction.class);
-        // the clock comes from the data (field ts), not from the computer
+        // l'horloge vient des données (champ ts), pas de l'ordinateur
         config.getRuntime().getThreading().setInternalTimerEnabled(false);
         runtime = EPRuntimeProvider.getRuntime(name, config);
     }
@@ -44,7 +44,7 @@ public class EsperEngine {
                     long ts = hasTs ? ((Number) event.get("ts")).longValue() : maxTime;
                     String key = ruleName + "|" + card;
                     Long previous = lastSent.get(key);
-                    // a burst repeats its result at every payment: one alert per minute is enough
+                    // une rafale répète son résultat à chaque paiement : une alerte par minute suffit
                     if (previous == null || ts - previous >= 60_000) {
                         lastSent.put(key, ts);
                         pending.add(new Alert(card, "esper:" + ruleName, "règle EPL", ts));

@@ -1,15 +1,15 @@
 #!/bin/bash
-# Builds the Flink job, starts the cluster and submits the job.
+# Compile le job Flink, démarre le cluster et lance le job.
 source "$(dirname "$0")/config.sh"
 
 [ -x "$FLINK_HOME/bin/flink" ] || fail "Flink introuvable dans $FLINK_HOME (lance scripts/install.sh)"
 
-# stop an old job and an old cluster
+# on arrête un ancien job et un ancien cluster
 "$FLINK_HOME/bin/flink" list 2>/dev/null | grep -oE '[0-9a-f]{32}' | xargs -r -n1 "$FLINK_HOME/bin/flink" cancel >/dev/null 2>&1
 "$FLINK_HOME/bin/stop-cluster.sh" >/dev/null 2>&1
 rm -f "$FLINK_HOME"/log/*.out
 
-# the job reads with 3 workers in parallel, so it needs at least 3 slots
+# le job lit avec 3 lecteurs en parallèle, il faut donc au moins 3 emplacements (slots)
 sed -i 's/numberOfTaskSlots: [0-9]*/numberOfTaskSlots: 4/' "$FLINK_HOME/conf/config.yaml"
 
 (cd "$ROOT/flink-job" && mvn -q clean package -DskipTests) >"$LOGS/maven.log" 2>&1 \

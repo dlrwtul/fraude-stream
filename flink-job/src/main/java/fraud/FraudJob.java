@@ -10,8 +10,8 @@ import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.datastream.KeyedStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 
-// Three detectors on the same stream: CEP patterns, amount thresholds, Esper rules.
-// Thresholds and Esper rules come from PostgreSQL (through Debezium) and change without a restart.
+// Trois détecteurs sur le même flux : motifs CEP, seuils de montant, règles Esper.
+// Les seuils et les règles Esper viennent de PostgreSQL (via Debezium) et changent sans redémarrer.
 public class FraudJob {
 
     static KafkaSource<String> readTopic(String topic, String group) {
@@ -26,9 +26,9 @@ public class FraudJob {
 
     public static void main(String[] args) throws Exception {
         StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
-        env.setParallelism(3);   // one reader per topic partition
+        env.setParallelism(3);   // un lecteur par partition du topic
 
-        // Flink's clock = the ts date of the transaction
+        // l'horloge de Flink = la date ts de la transaction
         WatermarkStrategy<String> clock = WatermarkStrategy
                 .<String>forBoundedOutOfOrderness(Duration.ofSeconds(5))
                 .withTimestampAssigner((json, previous) -> {
@@ -47,12 +47,12 @@ public class FraudJob {
 
         KeyedStream<Transaction, String> byCard = transactions.keyBy(t -> t.cardId);
 
-        // 1. CEP patterns
+        // 1. motifs CEP
         DataStream<Alert> cepAlerts = Detections.burst(byCard)
                 .union(Detections.testThenBigPurchase(byCard))
                 .union(Detections.impossibleTravel(byCard));
 
-        // 2. amount thresholds (PostgreSQL table `thresholds`)
+        // 2. seuils de montant (table PostgreSQL `thresholds`)
         BroadcastStream<ThresholdRule> thresholds = env
                 .fromSource(readTopic("bank.public.thresholds", "fraud-flink-thresholds"),
                         WatermarkStrategy.noWatermarks(), "thresholds")
@@ -64,8 +64,8 @@ public class FraudJob {
 
         DataStream<Alert> thresholdAlerts = transactions.connect(thresholds).process(new ThresholdFunction());
 
-        // 3. Esper rules (PostgreSQL table `epl_rules`)
-        // this source declares itself idle after 2 s, so it does not hold back the timers' clock
+        // 3. règles Esper (table PostgreSQL `epl_rules`)
+        // cette source se déclare inactive après 2 s, pour ne pas retenir l'horloge des timers
         BroadcastStream<EplRule> eplRules = env
                 .fromSource(readTopic("bank.public.epl_rules", "fraud-flink-epl"),
                         WatermarkStrategy.<String>noWatermarks().withIdleness(Duration.ofSeconds(2)), "epl-rules")

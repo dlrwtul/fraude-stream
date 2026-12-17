@@ -14,7 +14,7 @@ CITIES = ["Dakar", "Thies", "Saint-Louis", "Touba", "Kaolack", "Ziguinchor"]
 MERCHANTS = ["Auchan", "Total Energies", "Orange Shop", "Pharmacie", "Restaurant", "Boutique", "Senelec", "Canal+"]
 CHANNELS = ["carte", "wave", "orange_money"]
 
-# each card has a home city
+# chaque carte a sa ville habituelle
 home_city = {f"C{i:05d}": random.choice(CITIES) for i in range(N_CARDS)}
 cards = list(home_city)
 rows = []
@@ -37,26 +37,26 @@ def random_time():
     return START + timedelta(seconds=random.randint(0, DAYS * 86400))
 
 
-# normal payments
+# paiements normaux
 for _ in range(N_NORMAL):
     card = random.choice(cards)
     when = random_time()
     add(when, card, home_city[card], random.lognormvariate(8.5, 0.9))
 
-# "rafale": 6 payments, 8 seconds apart
+# "rafale" : 6 paiements espacés de 8 secondes
 for card in random.sample(cards, 25):
     start = random_time()
     for k in range(6):
         add(start + timedelta(seconds=k * 8), card, home_city[card], random.randint(2000, 15000), 1, "rafale")
 
-# "test_gros_achat": two tiny payments, then a huge one
+# "test_gros_achat" : deux micro-paiements, puis un très gros
 for card in random.sample(cards, 25):
     start = random_time()
     add(start, card, home_city[card], random.randint(100, 400), 1, "test_gros_achat")
     add(start + timedelta(seconds=25), card, home_city[card], random.randint(100, 400), 1, "test_gros_achat")
     add(start + timedelta(seconds=70), card, home_city[card], random.randint(400000, 900000), 1, "test_gros_achat")
 
-# "voyage_impossible": two different cities, 3 minutes apart
+# "voyage_impossible" : deux villes différentes, à 3 minutes d'intervalle
 for card in random.sample(cards, 25):
     start = random_time()
     city1 = home_city[card]

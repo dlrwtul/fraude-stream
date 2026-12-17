@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs what is missing. Anything already installed is left alone.
+# Installe ce qui manque. Ce qui est déjà là n'est pas touché.
 source "$(dirname "$0")/config.sh"
 
 echo "== Paquets système =="

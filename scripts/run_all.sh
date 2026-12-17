@@ -1,6 +1,6 @@
 #!/bin/bash
-# Runs the whole chain, from PostgreSQL to the models.
-# Each step is its own script: you can also run them one by one.
+# Lance toute la chaîne, de PostgreSQL jusqu'aux modèles.
+# Chaque étape est un script à part : on peut aussi les lancer une par une.
 cd "$(dirname "$0")" || exit 1
 
 ./stop.sh

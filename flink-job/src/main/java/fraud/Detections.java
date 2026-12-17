@@ -13,10 +13,10 @@ import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.datastream.KeyedStream;
 import org.apache.flink.util.Collector;
 
-// the three fraud patterns, written with Flink CEP
+// les trois motifs de fraude, écrits avec Flink CEP
 public class Detections {
 
-    // 5 payments in less than 60 seconds
+    // 5 paiements en moins de 60 secondes
     public static DataStream<Alert> burst(KeyedStream<Transaction, String> byCard) {
         Pattern<Transaction, ?> pattern = Pattern
                 .<Transaction>begin("tx", AfterMatchSkipStrategy.skipPastLastEvent())
@@ -34,7 +34,7 @@ public class Detections {
         });
     }
 
-    // a tiny payment, then a huge amount within 2 minutes
+    // un micro-paiement, puis un très gros montant dans les 2 minutes
     public static DataStream<Alert> testThenBigPurchase(KeyedStream<Transaction, String> byCard) {
         Pattern<Transaction, ?> pattern = Pattern
                 .<Transaction>begin("small", AfterMatchSkipStrategy.skipPastLastEvent())
@@ -52,7 +52,7 @@ public class Detections {
         });
     }
 
-    // two different cities within 5 minutes
+    // deux villes différentes en moins de 5 minutes
     public static DataStream<Alert> impossibleTravel(KeyedStream<Transaction, String> byCard) {
         Pattern<Transaction, ?> pattern = Pattern
                 .<Transaction>begin("a", AfterMatchSkipStrategy.skipPastLastEvent())

@@ -11,7 +11,7 @@ import org.apache.flink.api.common.state.MapStateDescriptor;
 import org.apache.flink.streaming.api.functions.co.KeyedBroadcastProcessFunction;
 import org.apache.flink.util.Collector;
 
-// runs Esper inside Flink, with rules that come from PostgreSQL and change while the job runs
+// fait tourner Esper dans Flink, avec des règles qui viennent de PostgreSQL et changent pendant que le job tourne
 public class EsperRules extends KeyedBroadcastProcessFunction<String, Transaction, EplRule, Alert> {
 
     public static final MapStateDescriptor<Integer, EplRule> RULES =
@@ -26,21 +26,21 @@ public class EsperRules extends KeyedBroadcastProcessFunction<String, Transactio
         engine = new EsperEngine("esper-" + UUID.randomUUID());
     }
 
-    // keep the transaction, and release it when Flink's clock reaches its date
+    // on garde la transaction, et on la rend quand l'horloge de Flink atteint sa date
     @Override
     public void processElement(Transaction t, ReadOnlyContext ctx, Collector<Alert> out) throws Exception {
         waiting.add(t);
         ctx.timerService().registerEventTimeTimer(t.ts);
     }
 
-    // a rule arrives or changes: deploy it again
+    // une règle arrive ou change : on la redéploie
     @Override
     public void processBroadcastElement(EplRule rule, Context ctx, Collector<Alert> out) throws Exception {
         ctx.getBroadcastState(RULES).put(rule.ruleId, rule);
         try {
             engine.remove(rule.ruleId);
         } catch (Exception ignore) {
-            // not deployed yet, nothing to remove
+            // pas encore déployée, rien à retirer
         }
         if (!rule.active) {
             System.out.println("[REGLE] retirée : " + rule);
@@ -50,15 +50,15 @@ public class EsperRules extends KeyedBroadcastProcessFunction<String, Transactio
             engine.deploy(rule.ruleId, rule.ruleName, rule.epl);
             System.out.println("[REGLE] déployée : " + rule);
         } catch (Exception e) {
-            // a wrong EPL must not crash the job
+            // une EPL fausse ne doit pas faire tomber le job
             System.out.println("[REGLE] EPL invalide pour " + rule + " : " + e.getMessage());
         }
     }
 
-    // the clock passed ts: hand to Esper, in order, everything that is ready
+    // l'horloge a dépassé ts : on passe à Esper, dans l'ordre, tout ce qui est prêt
     @Override
     public void onTimer(long ts, OnTimerContext ctx, Collector<Alert> out) throws Exception {
-        // no rule yet: wait
+        // aucune règle pour l'instant : on attend
         if (!ctx.getBroadcastState(RULES).immutableEntries().iterator().hasNext()) {
             ctx.timerService().registerEventTimeTimer(ts);
             return;

@@ -1,10 +1,10 @@
 #!/bin/bash
-# PostgreSQL: database `fraud` with the tables `thresholds` and `epl_rules`.
+# PostgreSQL : la base `fraud` avec les tables `thresholds` et `epl_rules`.
 source "$(dirname "$0")/config.sh"
 
 sudo systemctl start postgresql || fail "PostgreSQL ne démarre pas"
 
-# Debezium reads PostgreSQL's journal, so the journal must be in "logical" mode
+# Debezium lit le journal de PostgreSQL, qui doit donc être en mode « logical »
 if [ "$(psql_admin -Atc 'SHOW wal_level')" != "logical" ]; then
     psql_admin -c "ALTER SYSTEM SET wal_level = 'logical';" >/dev/null
     sudo systemctl restart postgresql
@@ -12,7 +12,7 @@ fi
 
 psql_admin -c "ALTER USER postgres PASSWORD 'postgres';" >/dev/null
 
-# create the database only if it does not exist yet
+# on crée la base seulement si elle n'existe pas déjà
 exists=$(psql_admin -Atc "SELECT 1 FROM pg_database WHERE datname = 'fraud'")
 if [ -z "$exists" ]; then
     psql_admin -c "CREATE DATABASE fraud;" >/dev/null

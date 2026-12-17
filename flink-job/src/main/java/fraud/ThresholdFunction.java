@@ -5,7 +5,7 @@ import org.apache.flink.api.common.state.MapStateDescriptor;
 import org.apache.flink.streaming.api.functions.co.BroadcastProcessFunction;
 import org.apache.flink.util.Collector;
 
-// compares each amount with the thresholds coming from PostgreSQL
+// compare chaque montant aux seuils venus de PostgreSQL
 public class ThresholdFunction extends BroadcastProcessFunction<Transaction, ThresholdRule, Alert> {
 
     public static final MapStateDescriptor<Integer, ThresholdRule> RULES =

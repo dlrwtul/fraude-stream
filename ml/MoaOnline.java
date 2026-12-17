@@ -21,8 +21,8 @@ import moa.classifiers.Classifier;
 import moa.classifiers.meta.AdaptiveRandomForest;
 import moa.classifiers.trees.HoeffdingTree;
 
-// Reads transactions on standard input (one JSON line each).
-// For each one: compute the features, test the model, count, then train.
+// Lit les transactions sur l'entrée standard (une ligne JSON chacune).
+// Pour chacune : calcul des features, test du modèle, comptage, puis apprentissage.
 public class MoaOnline {
 
     static class Payment {
@@ -41,13 +41,13 @@ public class MoaOnline {
     static Map<String, List<Payment>> history = new HashMap<>();
     static Instances columns;
 
-    // reads one field of a JSON line
+    // lit un champ dans une ligne JSON
     static String field(String line, String name) {
         Matcher m = Pattern.compile("\"" + name + "\"\\s*:\\s*\"?([^\",}]*)").matcher(line);
         return m.find() ? m.group(1) : "";
     }
 
-    // same 6 numbers as ml/features.py
+    // les mêmes 6 chiffres que ml/features.py
     static double[] features(String card, long time, String city, double amount) {
         List<Payment> recent = new ArrayList<>();
         for (Payment p : history.getOrDefault(card, new ArrayList<>())) {
@@ -77,7 +77,7 @@ public class MoaOnline {
         return new double[]{amount, hour, count60s, cities.size(), gapSeconds, smallBefore};
     }
 
-    // 6 numeric columns + the class (0 = normal, 1 = fraud)
+    // 6 colonnes numériques + la classe (0 = normale, 1 = fraude)
     static void describeColumns() {
         List<Attribute> list = new ArrayList<>();
         for (String name : FEATURE_NAMES) list.add(new Attribute(name));
@@ -94,7 +94,7 @@ public class MoaOnline {
         return instance;
     }
 
-    // score between 0 and 1: share of the votes that say "fraud"
+    // score entre 0 et 1 : part des votes qui disent « fraude »
     static double score(Classifier model, double[] x) {
         double[] votes = model.getVotesForInstance(wrap(x, 0));
         double total = 0;
@@ -126,7 +126,7 @@ public class MoaOnline {
             model.prepareForUse();
         }
 
-        long[][] counts = new long[models.length][3];   // detected, false alarms, missed
+        long[][] counts = new long[models.length][3];   // détectées, fausses alertes, manquées
         long n = 0;
         System.out.println("[MOA] démarré, seuil=" + threshold);
 
@@ -144,11 +144,11 @@ public class MoaOnline {
             double[] x = features(card, time, city, amount);
 
             for (int i = 0; i < models.length; i++) {
-                boolean alert = score(models[i], x) > threshold;   // 1. guess without the answer
-                if (truth == 1 && alert) counts[i][0]++;           // 2. was it right?
+                boolean alert = score(models[i], x) > threshold;   // 1. il devine sans connaître la réponse
+                if (truth == 1 && alert) counts[i][0]++;           // 2. avait-il raison ?
                 if (truth == 0 && alert) counts[i][1]++;
                 if (truth == 1 && !alert) counts[i][2]++;
-                models[i].trainOnInstance(wrap(x, truth));         // 3. learn from the real answer
+                models[i].trainOnInstance(wrap(x, truth));         // 3. il apprend la vraie réponse
             }
 
             n++;

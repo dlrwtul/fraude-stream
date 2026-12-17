@@ -26,9 +26,9 @@ for tx in transactions:
     truth = int(tx["is_fraud"])
 
     for name, model in models.items():
-        score = model.predict_proba_one(x).get(1, 0)           # 1. guess without the answer (empty until it learned)
-        reports[name].count(score > args.threshold, truth)     # 2. was it right?
-        model.learn_one(x, truth)                              # 3. learn from the real answer
+        score = model.predict_proba_one(x).get(1, 0)           # 1. il devine sans connaître la réponse (vide tant qu'il n'a rien appris)
+        reports[name].count(score > args.threshold, truth)     # 2. avait-il raison ?
+        model.learn_one(x, truth)                              # 3. il apprend la vraie réponse
 
     n += 1
     if n % 10000 == 0:

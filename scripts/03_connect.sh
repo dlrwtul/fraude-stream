@@ -1,11 +1,11 @@
 #!/bin/bash
-# Kafka Connect + Debezium: every change in PostgreSQL (thresholds, epl_rules) becomes a Kafka message.
+# Kafka Connect + Debezium : chaque changement dans PostgreSQL (thresholds, epl_rules) devient un message Kafka.
 source "$(dirname "$0")/config.sh"
 
 TOPICS="$KAFKA_HOME/bin/kafka-topics.sh --bootstrap-server $BROKER"
 ls "$ROOT/connect/plugins" 2>/dev/null | grep -qi debezium || fail "Debezium absent (lance scripts/install.sh)"
 
-# stop an old Connect and start from scratch
+# on arrête un ancien Connect et on repart de zéro
 pkill -f org.apache.kafka.connect.cli.ConnectStandalone 2>/dev/null
 sleep 2
 rm -f /tmp/connect-fraud.offsets
@@ -16,7 +16,7 @@ wait_for "! $TOPICS --list | grep -q '^bank.public'" 40
 psql_admin -d fraud -Atc "SELECT pg_drop_replication_slot('fraud_slot') FROM pg_replication_slots WHERE slot_name = 'fraud_slot' AND NOT active" >/dev/null 2>&1
 psql_admin -d fraud -c "DROP PUBLICATION IF EXISTS fraud_pub;" >/dev/null 2>&1
 
-# Connect needs to know where the Debezium plugin is
+# Connect doit savoir où se trouve le plugin Debezium
 cat > "$ROOT/connect/worker.properties" <<EOT
 bootstrap.servers=$BROKER
 key.converter=org.apache.kafka.connect.json.JsonConverter
@@ -30,7 +30,7 @@ EOT
 nohup "$KAFKA_HOME/bin/connect-standalone.sh" "$ROOT/connect/worker.properties" >"$LOGS/connect.log" 2>&1 &
 wait_for "curl -sf http://localhost:8083/" 120 || fail "Connect ne répond pas (voir logs/connect.log)"
 
-# create the Debezium connector through Connect's REST API
+# on crée le connecteur Debezium par l'API REST de Connect
 code=$(curl -s -o "$LOGS/connect-post.log" -w '%{http_code}' -X POST \
     -H "Content-Type: application/json" --data @"$ROOT/connect/postgres.json" \
     http://localhost:8083/connectors)

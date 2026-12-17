@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stops everything (PostgreSQL stays on: it is a system service).
+# Arrête tout (PostgreSQL reste allumé, c'est un service système).
 source "$(dirname "$0")/config.sh"
 
 pkill -f capymoa_online.py

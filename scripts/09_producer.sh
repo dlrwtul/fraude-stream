@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sends the transactions to Kafka (about 2 minutes).
+# Envoie les transactions dans Kafka (environ 2 minutes).
 source "$(dirname "$0")/config.sh"
 
 [ -f "$ROOT/data/transactions.csv" ] || fail "pas de données (lance scripts/04_data.sh)"

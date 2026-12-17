@@ -1,5 +1,5 @@
 #!/bin/bash
-# River (Python): the alternative to CapyMOA, without Java.
+# River (Python) : l'alternative à CapyMOA, sans Java.
 source "$(dirname "$0")/config.sh"
 
 [ -d "$ROOT/venv" ] || fail "venv absent (lance scripts/install.sh)"

@@ -1,4 +1,4 @@
-# Settings shared by all scripts. Override them from the shell if needed:
+# Réglages communs à tous les scripts. On peut les changer depuis le terminal :
 #   KAFKA_HOME=/opt/kafka FLINK_HOME=~/flink ./scripts/run_all.sh
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,15 +12,15 @@ DEBEZIUM_VERSION="${DEBEZIUM_VERSION:-3.5.2.Final}"
 KAFKA_HOME="${KAFKA_HOME:-$HOME/kafka_2.13-$KAFKA_VERSION}"
 FLINK_HOME="${FLINK_HOME:-$HOME/flink-$FLINK_VERSION}"
 
-THRESHOLD="${THRESHOLD:-0.5}"     # score above which MOA and CapyMOA raise an alert
+THRESHOLD="${THRESHOLD:-0.5}"     # score au-dessus duquel MOA et CapyMOA lèvent une alerte
 BROKER="localhost:9092"
 
-# run psql as the postgres user
+# lance psql en tant qu'utilisateur postgres
 psql_admin() {
     (cd /tmp && sudo -u postgres psql "$@")
 }
 
-# wait_for "some command" 60 : retry the command every 2 seconds, give up after 60 seconds
+# wait_for "commande" 60 : relance la commande toutes les 2 secondes, abandonne après 60 secondes
 wait_for() {
     local command="$1"
     local seconds="${2:-60}"

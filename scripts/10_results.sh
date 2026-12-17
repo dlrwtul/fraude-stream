@@ -1,8 +1,8 @@
 #!/bin/bash
-# Summary of what each detector found.
+# Résumé de ce que chaque détecteur a trouvé.
 source "$(dirname "$0")/config.sh"
 
-# counts the distinct cards in the alerts that match a pattern (the card is the 4th word of the line)
+# compte les cartes distinctes dans les alertes qui correspondent au motif (la carte est le 4e mot de la ligne)
 count_cards() {
     grep -ah "$1" "$FLINK_HOME"/log/*.out 2>/dev/null | awk '{print $4}' | sort -u | wc -l
 }

@@ -14,7 +14,7 @@ public class Transaction {
     public String city;
     public String channel;
     public String fraudType;
-    public long ts;          // milliseconds
+    public long ts;          // en millisecondes
     public double amount;
     public int isFraud;
 
@@ -35,7 +35,7 @@ public class Transaction {
         return t;
     }
 
-    // Esper reads the properties through these getters
+    // Esper lit les propriétés par ces getters
     public String getTxId() { return txId; }
     public String getCardId() { return cardId; }
     public String getMerchant() { return merchant; }

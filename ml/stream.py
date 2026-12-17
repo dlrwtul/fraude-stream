@@ -14,10 +14,10 @@ def read_kafka(server, topic, wait):
     consumer = KafkaConsumer(
         topic,
         bootstrap_servers=server,
-        group_id="ml-" + uuid.uuid4().hex[:8],     # new group: we reread everything from the start
+        group_id="ml-" + uuid.uuid4().hex[:8],     # groupe neuf : on relit tout depuis le début
         auto_offset_reset="earliest",
         value_deserializer=lambda v: json.loads(v.decode()),
-        consumer_timeout_ms=wait * 1000,           # stop when nothing arrives anymore
+        consumer_timeout_ms=wait * 1000,           # on s'arrête quand plus rien n'arrive
     )
     for message in consumer:
         yield message.value
